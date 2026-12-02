@@ -10,3 +10,4 @@ other harnesses (Codex, Cursor, …). Read and follow every rule file in `~/.cla
 - `architecture.md` — architectural preferences
 - `fixing-bugs.md` — fixing bugs & writing their tests
 - `skill-routing.md` — skill routing
+- `private-data.md` — keeping private data out of git
