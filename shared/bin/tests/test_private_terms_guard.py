@@ -102,6 +102,24 @@ def test_list_inside_git_work_tree_is_rejected(tmp_path):
         load_terms(tmp_path / "terms")
 
 
+def test_list_with_git_crypt_attribute_but_no_filter_is_rejected(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitattributes").write_text("terms filter=git-crypt diff=git-crypt\n")
+    (tmp_path / "terms").write_text("zebrafish\n")
+    with pytest.raises(SystemExit):
+        load_terms(tmp_path / "terms")
+
+
+def test_git_crypt_encrypted_list_inside_work_tree_is_loaded(tmp_path):
+    repo = tmp_path / "personal"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    git(repo, "config", "filter.git-crypt.clean", "git-crypt clean")
+    (repo / ".gitattributes").write_text("* filter=git-crypt diff=git-crypt\n")
+    (repo / "terms").write_text("zebrafish\n")
+    (tmp_path / "link").symlink_to(repo / "terms")
+    assert load_terms(tmp_path / "link") == ["zebrafish"]
+
+
 def test_valid_list_is_loaded_normalised(tmp_path):
     (tmp_path / "terms").write_text("Zebrafish\n\n4,321\n")
     assert load_terms(tmp_path / "terms") == ["zebrafish", "4321"]
