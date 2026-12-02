@@ -3,9 +3,10 @@
 
 Usage: private-terms-guard {pre-commit | commit-msg <file> | pre-push}
 
-The term list lives outside every repository (default ~/.local/share/private-terms,
-override with PRIVATE_TERMS_FILE). Matched terms are never printed, only their position
-and their number in the list. The guard fails closed: a missing or empty list blocks.
+The term list lives outside every repository, or git-crypt encrypted inside one (default
+~/.local/share/private-terms, override with PRIVATE_TERMS_FILE). Matched terms are never
+printed, only their position and their number in the list. The guard fails closed: a
+missing or empty list blocks.
 """
 import os
 import re
@@ -49,12 +50,26 @@ def _inside_work_tree(directory):
     return result.returncode == 0
 
 
+def _git_crypt_encrypted(path):
+    def query(*args):
+        return subprocess.run(
+            ["git", "-C", str(path.parent), *args],
+            capture_output=True,
+            text=True,
+            env=_clean_git_env(),
+        ).stdout.strip()
+
+    attribute = query("check-attr", "filter", "--", path.name)
+    return attribute.endswith(": filter: git-crypt") and bool(query("config", "filter.git-crypt.clean"))
+
+
 def load_terms(path):
     path = Path(path)
     if not path.is_file():
         fail("term list is missing")
-    if _inside_work_tree(path.resolve().parent):
-        fail("term list must live outside any git work tree")
+    resolved = path.resolve()
+    if _inside_work_tree(resolved.parent) and not _git_crypt_encrypted(resolved):
+        fail("term list must live outside any git work tree, or be git-crypt encrypted")
     terms = [normalise(line.strip()) for line in path.read_text().splitlines() if line.strip()]
     if not terms:
         fail("term list is empty")
